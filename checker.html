@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIカード安全化チェッカー</title>
+  <style>
+    :root{
+      --bg1:#07111f; --bg2:#0e1b30; --panel:rgba(15,24,42,.86); --line:rgba(255,255,255,.12);
+      --text:#edf4ff; --sub:#9bb0cf; --gold:#ffd76a; --btn:#16243d;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:"Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif; color:var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(125,211,252,.14), transparent 30%),
+        radial-gradient(circle at top right, rgba(192,132,252,.14), transparent 28%),
+        linear-gradient(180deg,var(--bg2),var(--bg1));
+      min-height:100vh;
+    }
+    .wrap{width:min(1440px,96%); margin:20px auto 40px;}
+    .topbar{
+      display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+      padding:16px 18px; border:1px solid var(--line); background:rgba(8,16,30,.75);
+      border-radius:18px; backdrop-filter:blur(10px); box-shadow:0 12px 40px rgba(0,0,0,.22);
+    }
+    .titlebox h1{margin:0 0 6px; font-size:26px; line-height:1.2}
+    .titlebox p{margin:0; color:var(--sub); font-size:14px; line-height:1.7}
+    .nav{display:flex; gap:10px; flex-wrap:wrap}
+    .nav a{
+      text-decoration:none; color:var(--text); padding:10px 14px; border-radius:12px;
+      border:1px solid var(--line); background:rgba(255,255,255,.04); font-size:14px;
+    }
+    .nav a.active{
+      background:linear-gradient(135deg, rgba(125,211,252,.18), rgba(192,132,252,.18));
+      border-color:rgba(125,211,252,.35);
+    }
+    .hero-note{
+      margin-top:14px; padding:14px 16px; border-radius:16px; border:1px solid rgba(255,215,106,.22);
+      background:rgba(255,215,106,.06); color:#ffeeb7; font-size:14px; line-height:1.8;
+    }
+    .grid{margin-top:18px; display:grid; grid-template-columns:420px 1fr; gap:18px; align-items:start;}
+    @media (max-width:1100px){ .grid{grid-template-columns:1fr;} }
+    .panel{
+      background:rgba(15,24,42,.86); border:1px solid rgba(255,255,255,.12); border-radius:20px; padding:18px;
+      box-shadow:0 10px 32px rgba(0,0,0,.2); backdrop-filter:blur(10px);
+    }
+    .panel h2{margin:0 0 14px; font-size:20px}
+    .panel h3{margin:20px 0 10px; font-size:15px; color:#d8e6ff}
+    .note{margin:0 0 14px; color:var(--sub); font-size:13px; line-height:1.8}
+    input, textarea, select{
+      width:100%; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:var(--text);
+      border-radius:12px; padding:11px 12px; font-size:14px; outline:none; margin-top:8px;
+    }
+    textarea{min-height:110px; resize:vertical; line-height:1.7}
+    button{
+      border:none; border-radius:12px; padding:12px 16px; font-size:14px; font-weight:700; cursor:pointer; color:white;
+      background:linear-gradient(135deg, #2563eb, #7c3aed); box-shadow:0 8px 20px rgba(37,99,235,.25);
+    }
+    button.secondary{background:var(--btn); border:1px solid rgba(255,255,255,.12); box-shadow:none;}
+    button.gold{color:#251600; background:linear-gradient(135deg, #ffe082, #ffc107); box-shadow:0 8px 20px rgba(255,193,7,.25);}
+    .btn-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;}
+    .result{
+      margin-top:10px; padding:12px 14px; border-radius:12px; background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.10); color:#dbe8ff; font-size:13px; line-height:1.7; white-space:pre-wrap;
+    }
+    .result.safe{background:rgba(25,195,125,.08); border-color:rgba(25,195,125,.26);}
+    .result.warn{background:rgba(245,158,11,.10); border-color:rgba(245,158,11,.32); color:#ffeeb7;}
+    .result.danger{background:rgba(239,68,68,.11); border-color:rgba(239,68,68,.35); color:#ffd6d6;}
+    .checklist{display:grid; gap:8px; margin-top:10px;}
+    .checklist label{font-size:13px; color:#dbe8ff; display:flex; gap:8px; line-height:1.6;}
+    .checklist input{width:auto; margin-top:3px;}
+    .canvas-shell{
+      background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.10); border-radius:18px; min-height:560px;
+      overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:12px;
+    }
+    canvas{max-width:100%; height:auto; border-radius:14px; background:#07111f; cursor:crosshair;}
+    .legend{display:flex; gap:10px; flex-wrap:wrap; margin:12px 0;}
+    .legend span{
+      display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#cfe2ff; border:1px solid rgba(255,255,255,.10);
+      border-radius:999px; padding:6px 10px; background:rgba(255,255,255,.04);
+    }
+    .swatch{width:18px; height:10px; border-radius:99px; display:inline-block;}
+    .ocr{background:#58e6ff;} .erase{background:#ff4d6d;} .force{background:#ffd36a;}
+    .region-list{list-style:none; padding:0; margin:0; display:grid; gap:8px;}
+    .region-list li{
+      background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px 12px;
+      font-size:13px; line-height:1.6;
+    }
+    .tag{display:inline-block; padding:3px 8px; border-radius:999px; margin-right:8px; font-size:12px; font-weight:700;}
+    .tag-ocr{background:rgba(88,230,255,.16);color:#8defff;}
+    .tag-erase{background:rgba(255,77,109,.14);color:#ff90a6;}
+    .tag-force{background:rgba(255,211,106,.18);color:#ffe28d;}
+    .footer-note{margin-top:18px; font-size:12px; color:var(--sub); line-height:1.8}
+    .report{min-height:160px; font-family:"Consolas","Menlo","Meiryo",monospace; font-size:12px; line-height:1.7}
+    #promptLinkSection{display:none;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="titlebox">
+        <h1>AIカード安全化チェッカー</h1>
+        <p>生成後のカード画像から、実在ロゴ・球団名・企業名・既存IP名っぽい要素を確認します。</p>
+      </div>
+      <div class="nav">
+        <a href="./index.html">架空カード生成</a>
+        <a href="./checker.html" class="active">安全化チェッカー</a>
+      </div>
+    </div>
+
+    <div class="hero-note">
+      <b>Logo Strict 継承版</b><br>
+      Calbee のような文字ロゴは OCR、DRAGONS / CD 風エンブレムは <b>上部・右上・下部の場所指定</b> で確認する設計です。
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>1. 画像読み込み</h2>
+        <input id="fileInput" type="file" accept="image/*" />
+        <p class="note" style="margin-top:10px;">画像はブラウザ内で処理します。OCRには Tesseract.js CDN を使います。</p>
+
+        <h3>2. 危険枠追加</h3>
+        <div class="btn-grid">
+          <button id="addTop">上部ブランド枠</button>
+          <button id="addRightText">右上文字枠</button>
+          <button id="addRightLogo">右上エンブレム枠</button>
+          <button id="addBottom">下部ロゴ/名前枠</button>
+          <button id="addLeft">左縦文字枠</button>
+          <button id="addAll" class="gold">定番ロゴ枠を一括追加</button>
+        </div>
+
+        <h3>3. OCR設定</h3>
+        <div class="checklist">
+          <label><input id="strictForce" type="checkbox" checked> 上部・右上は OCR 未検出でも強制危険枠にする</label>
+          <label><input id="multiOcr" type="checkbox" checked> 強化OCR（通常 / 2値化 / 反転）</label>
+        </div>
+        <button id="ocrBtn" style="margin-top:12px;width:100%;">OCRを実行</button>
+        <div id="ocrResult" class="result">未実行</div>
+
+        <h3>4. 危険辞書</h3>
+        <textarea id="dictBox" spellcheck="false"></textarea>
+        <div class="btn-grid">
+          <button id="saveDict" class="secondary">辞書保存</button>
+          <button id="resetDict" class="secondary">例に戻す</button>
+        </div>
+
+        <h3>5. OCR結果</h3>
+        <textarea id="ocrText" placeholder="OCR結果がここに入ります"></textarea>
+        <button id="checkBtn" style="margin-top:10px;width:100%;">危険ワード確認</button>
+        <div id="dangerResult" class="result">未チェック</div>
+
+        <div id="promptLinkSection">
+          <h3>6. プロンプト連携</h3>
+          <div id="linkedPromptBox" class="result"></div>
+        </div>
+
+        <h3>7. セルフチェック</h3>
+        <div class="checklist">
+          <label><input class="manual-check" type="checkbox"> 実在ロゴは削除または上書きした</label>
+          <label><input class="manual-check" type="checkbox"> 実在球団名は架空名へ変更した</label>
+          <label><input class="manual-check" type="checkbox"> 企業名は架空ブランドへ変更した</label>
+          <label><input class="manual-check" type="checkbox"> アニメ / ゲーム / 漫画の既存IP名は使っていない</label>
+          <label><input class="manual-check" type="checkbox"> 上部・右上・下部ロゴ枠を目視確認した</label>
+        </div>
+
+        <h3>8. マスク処理</h3>
+        <select id="paintMode">
+          <option value="crystal">クリスタル装飾で消す</option>
+          <option value="blur">ぼかし</option>
+          <option value="white">白塗り</option>
+          <option value="black">黒塗り</option>
+          <option value="mosaic">モザイク</option>
+        </select>
+        <div class="btn-grid">
+          <button id="markErase">選択枠を消去候補に</button>
+          <button id="markOcr" class="secondary">選択枠をOCR枠に</button>
+          <button id="applySelected">選択枠を処理</button>
+          <button id="applyAll">危険枠を全処理</button>
+          <button id="undoBtn" class="secondary">1つ戻す</button>
+          <button id="clearBtn" class="secondary">枠だけ消す</button>
+        </div>
+
+        <div id="safetyBox" class="result warn">安全度：未判定</div>
+
+        <div class="btn-grid">
+          <button id="downloadBtn" class="gold">安全版PNGを書き出し</button>
+          <button id="reportBtn" class="secondary">レポート保存</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>プレビュー</h2>
+        <div class="legend">
+          <span><i class="swatch ocr"></i>OCR枠</span>
+          <span><i class="swatch erase"></i>消去候補</span>
+          <span><i class="swatch force"></i>強制危険</span>
+        </div>
+        <div class="canvas-shell"><canvas id="canvas"></canvas></div>
+        <div id="canvasStatus" class="result">画像を読み込んでください</div>
+
+        <h3>範囲一覧</h3>
+        <ul id="regionList" class="region-list"></ul>
+
+        <h3>レポートプレビュー</h3>
+        <textarea id="reportPreview" class="report" readonly></textarea>
+
+        <div class="footer-note">
+          ※ このチェッカーは補助ツールです。著作権・商標権の法的安全性を保証するものではありません。
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $ = (id)=>document.getElementById(id);
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+
+let img = new Image();
+let loaded = false;
+let regions = [];
+let selectedIndex = -1;
+let drag = false;
+let start = null;
+let snapshot = null;
+let history = [];
+let lastOCRText = "";
+let lastDangerWords = [];
+
+const builtInDangerWords = [
+  "calbee","カルビー","プロ野球チップス","dragons","dragon","doragons","doragon","drgons","drogons","cd",
+  "中日","ドラゴンズ","npb","mlb","giants","tigers","topps","panini","bbm","epoch","nintendo","sony","apple","google",
+  "youtube","amazon","nike","adidas","coca-cola","pokemon","ポケモン","pikachu","disney","marvel","one piece","dragon ball",
+  "naruto","鬼滅","呪術廻戦","gundam","sanrio","初音ミク","ちいかわ"
+];
+
+const defaultDict = `# 例：追加で検出したい語を入力
+Calbee
+プロ野球チップス
+DRAGONS
+Doragons
+CD
+Topps
+Panini
+Nintendo
+Pokemon
+ONE PIECE
+初音ミク`;
+
+function initDict(){
+  $("dictBox").value = localStorage.getItem("safeCheckerDict") || defaultDict;
+}
+
+function parseUserWords(){
+  return $("dictBox").value
+    .split(/\n|,|\/|、/)
+    .map(v=>v.trim())
+    .filter(v=>v && !v.startsWith("#"));
+}
+function allWords(){ return [...new Set([...builtInDangerWords, ...parseUserWords()])]; }
+function normalize(s){
+  return (s||"").toLowerCase()
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/\s+/g," ").trim();
+}
+function matchedWords(txt){
+  const norm = normalize(txt);
+  return [...new Set(allWords().filter(w => norm.includes(normalize(w))))];
+}
+function updateStatus(){
+  $("canvasStatus").textContent = loaded
+    ? `${canvas.width}×${canvas.height}px / OCR:${regions.filter(r=>r.type==="ocr").length} / 消去:${regions.filter(r=>r.type==="erase").length} / 強制:${regions.filter(r=>r.type==="force").length}`
+    : "画像を読み込んでください";
+}
+function saveState(){
+  if(!loaded) return;
+  history.push(ctx.getImageData(0,0,canvas.width,canvas.height));
+  if(history.length>20) history.shift();
+}
+function refreshSnapshot(){ if(loaded) snapshot = ctx.getImageData(0,0,canvas.width,canvas.height); }
+function redraw(){ if(snapshot) ctx.putImageData(snapshot,0,0); }
+
+function drawRegions(){
+  regions.forEach((r,i)=>{
+    const color = r.type === "ocr" ? "#58e6ff" : r.type === "force" ? "#ffd36a" : "#ff4d6d";
+    ctx.save();
+    ctx.strokeStyle = i===selectedIndex ? "#ffffff" : color;
+    ctx.fillStyle = r.type === "ocr" ? "rgba(88,230,255,.12)" : r.type === "force" ? "rgba(255,211,106,.13)" : "rgba(255,77,109,.12)";
+    ctx.lineWidth = i===selectedIndex ? 4 : 3;
+    ctx.setLineDash([10,6]);
+    ctx.strokeRect(r.x,r.y,r.w,r.h);
+    ctx.fillRect(r.x,r.y,r.w,r.h);
+    ctx.restore();
+  });
+}
+
+function renderList(){
+  const list = $("regionList");
+  list.innerHTML = "";
+  regions.forEach((r,i)=>{
+    const li = document.createElement("li");
+    const tagClass = r.type === "ocr" ? "tag-ocr" : r.type === "force" ? "tag-force" : "tag-erase";
+    li.innerHTML = `<span class="tag ${tagClass}">${r.type}</span>${i+1}. ${r.label} / x:${Math.round(r.x)} y:${Math.round(r.y)} w:${Math.round(r.w)} h:${Math.round(r.h)}`;
+    const btn = document.createElement("button");
+    btn.textContent = "選択";
+    btn.className = "secondary";
+    btn.style.marginLeft = "8px";
+    btn.style.width = "auto";
+    btn.onclick = ()=>{ selectedIndex = i; render(); };
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+}
+
+function renderSafety(){
+  let score = 100;
+  if(lastDangerWords.length) score -= 40 + lastDangerWords.length * 5;
+  score -= regions.filter(r=>r.type === "erase" || r.type === "force").length * 7;
+  const checked = [...document.querySelectorAll(".manual-check")].filter(el=>el.checked).length;
+  score += checked * 4;
+  const box = $("safetyBox");
+  if(!loaded){ box.className = "result warn"; box.textContent = "安全度：未判定"; return; }
+  if(score >= 85){ box.className = "result safe"; box.textContent = "安全度：高\n危険ワードが少なく、未処理危険枠も少ない状態です。"; }
+  else if(score >= 55){ box.className = "result warn"; box.textContent = "安全度：中\n投稿前に右上・上部・下部を再確認してください。"; }
+  else{ box.className = "result danger"; box.textContent = "安全度：低\n危険ワードまたは未処理危険枠があります。修正推奨。"; }
+}
+
+function render(){
+  redraw(); drawRegions(); renderList(); renderSafety(); updateStatus();
+}
+
+function addRegion(type,label,ax,ay,aw,ah){
+  if(!loaded) return;
+  regions.push({type,label,x:canvas.width*ax,y:canvas.height*ay,w:canvas.width*aw,h:canvas.height*ah});
+  selectedIndex = regions.length-1;
+  render();
+}
+function addPair(label,ax,ay,aw,ah){
+  addRegion("ocr","OCR："+label,ax,ay,aw,ah);
+  if($("strictForce").checked) addRegion("force","強制危険："+label,ax,ay,aw,ah);
+}
+function addStandardRegions(){
+  [["上部ブランド枠", .04, .02, .56, .18], ["右上文字枠", .68, .06, .29, .13], ["右上エンブレム枠", .72, .17, .24, .22]].forEach(v=>addPair(...v));
+  addRegion("ocr","OCR：下部ロゴ/名前枠", .06, .75, .88, .21);
+  addRegion("ocr","OCR：左縦文字枠", .02, .16, .20, .66);
+}
+
+$("addTop").onclick = ()=>addPair("上部ブランド枠", .04, .02, .56, .18);
+$("addRightText").onclick = ()=>addPair("右上文字枠", .68, .06, .29, .13);
+$("addRightLogo").onclick = ()=>addPair("右上エンブレム枠", .72, .17, .24, .22);
+$("addBottom").onclick = ()=>addRegion("ocr","OCR：下部ロゴ/名前枠", .06, .75, .88, .21);
+$("addLeft").onclick = ()=>addRegion("ocr","OCR：左縦文字枠", .02, .16, .20, .66);
+$("addAll").onclick = addStandardRegions;
+
+$("fileInput").addEventListener("change", (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const url = URL.createObjectURL(file);
+  img.onload = ()=>{
+    const scale = Math.min(1, 1500 / img.naturalWidth, 2100 / img.naturalHeight);
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    loaded = true; regions = []; selectedIndex = -1; history = []; lastOCRText = ""; lastDangerWords = [];
+    refreshSnapshot();
+    $("ocrText").value = "";
+    $("dangerResult").className = "result"; $("dangerResult").textContent = "未チェック";
+    $("ocrResult").className = "result"; $("ocrResult").textContent = "未実行";
+    render();
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+});
+
+function getPoint(ev){
+  const rect = canvas.getBoundingClientRect();
+  return { x:(ev.clientX-rect.left)*canvas.width/rect.width, y:(ev.clientY-rect.top)*canvas.height/rect.height };
+}
+canvas.onpointerdown = (e)=>{ if(!loaded) return; drag = true; start = getPoint(e); };
+canvas.onpointermove = (e)=>{
+  if(!drag) return;
+  redraw(); drawRegions();
+  const p = getPoint(e);
+  ctx.save(); ctx.strokeStyle="#58e6ff"; ctx.lineWidth=3; ctx.setLineDash([8,6]);
+  ctx.strokeRect(Math.min(start.x,p.x),Math.min(start.y,p.y),Math.abs(start.x-p.x),Math.abs(start.y-p.y));
+  ctx.restore();
+};
+canvas.onpointerup = (e)=>{
+  if(!drag) return;
+  drag = false;
+  const p = getPoint(e);
+  const x=Math.min(start.x,p.x), y=Math.min(start.y,p.y), w=Math.abs(start.x-p.x), h=Math.abs(start.y-p.y);
+  if(w>8&&h>8){ regions.push({type:"ocr",label:"手動OCR範囲",x,y,w,h}); selectedIndex=regions.length-1; }
+  render();
+};
+
+function cropCanvas(region, mode){
+  const scale = 2.5;
+  const tmp = document.createElement("canvas");
+  tmp.width = Math.max(1, Math.round(region.w * scale));
+  tmp.height = Math.max(1, Math.round(region.h * scale));
+  const tctx = tmp.getContext("2d");
+  tctx.drawImage(canvas, region.x, region.y, region.w, region.h, 0, 0, tmp.width, tmp.height);
+  if(mode !== "normal"){
+    const imgData = tctx.getImageData(0,0,tmp.width,tmp.height);
+    const d = imgData.data;
+    for(let i=0;i<d.length;i+=4){
+      let v = .299*d[i]+.587*d[i+1]+.114*d[i+2];
+      v = v > 135 ? 255 : 0;
+      if(mode === "invert") v = 255 - v;
+      d[i]=d[i+1]=d[i+2]=v;
+    }
+    tctx.putImageData(imgData,0,0);
+  }
+  return tmp;
+}
+function regionAlreadyFlagged(r){
+  return regions.some(item => item.x===r.x && item.y===r.y && item.w===r.w && item.h===r.h && item.type!=="ocr");
+}
+
+$("ocrBtn").onclick = async ()=>{
+  if(!loaded || !window.Tesseract){
+    $("ocrResult").className = "result danger";
+    $("ocrResult").textContent = "OCRライブラリが読み込めませんでした。";
+    return;
+  }
+  redraw();
+  const ocrRegions = regions.filter(r=>r.type === "ocr");
+  if(!ocrRegions.length){
+    $("ocrResult").className = "result warn";
+    $("ocrResult").textContent = "先にOCR範囲を追加してください。";
+    return;
+  }
+  let totalText = "";
+  let found = [];
+  const variants = $("multiOcr").checked ? ["normal","contrast","invert"] : ["normal"];
+
+  for(let i=0;i<ocrRegions.length;i++){
+    const r = ocrRegions[i];
+    for(const v of variants){
+      $("ocrResult").className = "result warn";
+      $("ocrResult").textContent = `OCR中 ${i+1}/${ocrRegions.length} ${r.label} / ${v}`;
+      try{
+        const result = await Tesseract.recognize(cropCanvas(r,v).toDataURL("image/png"), "jpn+eng");
+        const txt = result.data.text || "";
+        totalText += `\n--- ${r.label}/${v} ---\n${txt}`;
+        const hits = matchedWords(txt);
+        if(hits.length){
+          found.push(...hits);
+          if(!regionAlreadyFlagged(r)){
+            regions.push({type:"erase",label:`危険OCR→${[...new Set(hits)].join("/")}`,x:r.x,y:r.y,w:r.w,h:r.h});
+          }
+          break;
+        }
+      }catch(err){ console.error(err); }
+    }
+  }
+  if($("strictForce").checked){
+    regions.filter(r=>r.type === "force").forEach(r=>{
+      if(!regions.some(item => item.type === "erase" && item.x===r.x && item.y===r.y && item.w===r.w && item.h===r.h)){
+        regions.push({type:"erase",label:r.label.replace("強制危険：","強制消去候補："),x:r.x,y:r.y,w:r.w,h:r.h});
+      }
+    });
+  }
+  lastOCRText = totalText.trim();
+  lastDangerWords = [...new Set(found)];
+  $("ocrText").value = lastOCRText;
+  if(lastDangerWords.length){
+    $("ocrResult").className = "result danger";
+    $("ocrResult").textContent = `OCR完了\n危険ワード：${lastDangerWords.join(", ")}\n強制危険枠：${$("strictForce").checked?"消去候補化済み":"OFF"}`;
+  }else{
+    $("ocrResult").className = $("strictForce").checked ? "result warn" : "result safe";
+    $("ocrResult").textContent = $("strictForce").checked
+      ? "OCR完了\n危険ワードはOCR上見つかりませんでした。\nただし強制危険枠は消去候補化しました。"
+      : "OCR完了\n危険ワードは見つかりませんでした。";
+  }
+  $("checkBtn").click();
+  render();
+};
+
+$("checkBtn").onclick = ()=>{
+  const text = $("ocrText").value;
+  lastDangerWords = matchedWords(text);
+  const box = $("dangerResult");
+  if(lastDangerWords.length){
+    box.className = "result danger";
+    box.textContent = `危険度：高\n検出：${lastDangerWords.join(", ")}\n推奨：削除 / ぼかし / 架空名へ変更`;
+  }else{
+    const hasPending = regions.some(r=>r.type === "erase" || r.type === "force");
+    box.className = hasPending ? "result warn" : "result safe";
+    box.textContent = hasPending
+      ? "OCR辞書ヒットはなし。ただし危険枠が残っています。右上・上部・下部を優先確認してください。"
+      : "危険ワードは見つかりませんでした。右上・上部・下部は目視確認してください。";
+  }
+  renderSafety();
+};
+
+function applyMask(r){
+  const x=Math.max(0,Math.round(r.x)), y=Math.max(0,Math.round(r.y));
+  const w=Math.min(canvas.width-x,Math.round(r.w)), h=Math.min(canvas.height-y,Math.round(r.h));
+  const mode = $("paintMode").value;
+
+  if(mode === "black" || mode === "white"){
+    ctx.fillStyle = mode === "black" ? "#06080c" : "#ffffff";
+    ctx.fillRect(x,y,w,h); return;
+  }
+  if(mode === "blur"){
+    const tmp=document.createElement("canvas"); tmp.width=w; tmp.height=h; const t=tmp.getContext("2d");
+    t.filter="blur(16px)"; t.drawImage(canvas,x,y,w,h,0,0,w,h); ctx.drawImage(tmp,x,y); return;
+  }
+  if(mode === "mosaic"){
+    const size=14;
+    for(let yy=y;yy<y+h;yy+=size){
+      for(let xx=x;xx<x+w;xx+=size){
+        const data=ctx.getImageData(Math.min(xx,canvas.width-1),Math.min(yy,canvas.height-1),1,1).data;
+        ctx.fillStyle=`rgb(${data[0]},${data[1]},${data[2]})`;
+        ctx.fillRect(xx,yy,size,size);
+      }
+    }
+    return;
+  }
+  const grad = ctx.createLinearGradient(x,y,x+w,y+h);
+  grad.addColorStop(0,"rgba(180,240,255,.95)");
+  grad.addColorStop(.5,"rgba(220,200,255,.9)");
+  grad.addColorStop(1,"rgba(255,235,180,.95)");
+  ctx.fillStyle = grad; ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.4;
+  for(let i=0;i<9;i++){
+    ctx.beginPath();
+    ctx.moveTo(x+Math.random()*w,y+Math.random()*h);
+    ctx.lineTo(x+Math.random()*w,y+Math.random()*h);
+    ctx.stroke();
+  }
+}
+
+$("markErase").onclick = ()=>{ if(selectedIndex<0) return; regions[selectedIndex].type = "erase"; regions[selectedIndex].label = "消去候補"; render(); };
+$("markOcr").onclick = ()=>{ if(selectedIndex<0) return; regions[selectedIndex].type = "ocr"; regions[selectedIndex].label = "OCR範囲"; render(); };
+$("applySelected").onclick = ()=>{
+  if(selectedIndex<0) return;
+  saveState(); redraw(); applyMask(regions[selectedIndex]); refreshSnapshot();
+  regions.splice(selectedIndex,1); selectedIndex=Math.min(selectedIndex,regions.length-1); render();
+};
+$("applyAll").onclick = ()=>{
+  const dangerRegions = regions.filter(r=>r.type === "erase" || r.type === "force");
+  if(!dangerRegions.length) return;
+  saveState(); redraw(); dangerRegions.forEach(applyMask); refreshSnapshot();
+  regions = regions.filter(r=>r.type === "ocr"); selectedIndex=-1; render();
+};
+$("undoBtn").onclick = ()=>{ const h = history.pop(); if(!h) return; ctx.putImageData(h,0,0); refreshSnapshot(); render(); };
+$("clearBtn").onclick = ()=>{ regions=[]; selectedIndex=-1; render(); };
+$("saveDict").onclick = ()=>{ localStorage.setItem("safeCheckerDict", $("dictBox").value); alert("辞書を保存しました"); };
+$("resetDict").onclick = ()=>{ $("dictBox").value = defaultDict; localStorage.setItem("safeCheckerDict", defaultDict); };
+$("downloadBtn").onclick = ()=>{
+  redraw(); const a=document.createElement("a"); a.download="safe_card.png"; a.href=canvas.toDataURL("image/png"); a.click(); drawRegions();
+};
+$("reportBtn").onclick = ()=>{
+  const checked = [...document.querySelectorAll(".manual-check")].filter(el=>el.checked).length;
+  const link = localStorage.getItem("cardPromptTransfer") || "なし";
+  const text = `AIカード安全化チェッカー レポート
+日時：${new Date().toLocaleString()}
+OCR文字数：約${lastOCRText.length}
+危険ワード：${lastDangerWords.length ? lastDangerWords.join(", ") : "なし"}
+残っている危険枠：${regions.filter(r=>r.type !== "ocr").length}
+セルフチェック：${checked}/5
+
+生成ページ連携メモ
+${link.slice(0,1200) || "なし"}
+
+メモ
+- CalbeeはOCRで拾いやすい
+- DRAGONS/CD風ロゴは図形化されると未検出になりやすい
+- そのため右上 / 上部 / 下部は場所指定 + strictForce を推奨
+- 法的保証ではなく確認補助ツールです`;
+  $("reportPreview").value = text;
+  const blob = new Blob([text], {type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a");
+  a.download="safety_report.txt";
+  a.href=URL.createObjectURL(blob);
+  a.click();
+};
+
+function loadLinkedPrompt(){
+  const section = $("promptLinkSection");
+  const box = $("linkedPromptBox");
+  const text = localStorage.getItem("cardPromptTransfer");
+  if(text && text.trim()){
+    section.style.display = "block";
+    box.className = "result safe";
+    box.textContent = `生成ページから受信済み\n\n${text}`;
+  }else{
+    section.style.display = "none";
+    box.textContent = "";
+  }
+}
+
+document.querySelectorAll(".manual-check").forEach(el => el.addEventListener("change", renderSafety));
+initDict();
+loadLinkedPrompt();
+renderSafety();
+</script>
+</body>
+</html>

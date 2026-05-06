@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>架空カードプロンプト生成ページ</title>
+  <style>
+    :root{
+      --bg1:#07111f; --bg2:#0e1b30; --panel:rgba(15,24,42,.86); --line:rgba(255,255,255,.12);
+      --text:#edf4ff; --sub:#9bb0cf; --accent:#7dd3fc; --accent2:#c084fc; --gold:#ffd76a;
+      --btn:#16243d; --ok:#19c37d; --warn:#f59e0b; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:"Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif; color:var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(125,211,252,.14), transparent 30%),
+        radial-gradient(circle at top right, rgba(192,132,252,.14), transparent 28%),
+        linear-gradient(180deg,var(--bg2),var(--bg1));
+      min-height:100vh;
+    }
+    .wrap{width:min(1460px,96%); margin:20px auto 40px;}
+    .topbar{
+      display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+      padding:16px 18px; border:1px solid var(--line); background:rgba(8,16,30,.75);
+      border-radius:18px; backdrop-filter:blur(10px); box-shadow:0 12px 40px rgba(0,0,0,.22);
+    }
+    .titlebox h1{margin:0 0 6px; font-size:26px; line-height:1.2}
+    .titlebox p{margin:0; color:var(--sub); font-size:14px; line-height:1.7}
+    .nav{display:flex; gap:10px; flex-wrap:wrap}
+    .nav a{
+      text-decoration:none; color:var(--text); padding:10px 14px; border-radius:12px;
+      border:1px solid var(--line); background:rgba(255,255,255,.04); font-size:14px;
+    }
+    .nav a.active{
+      background:linear-gradient(135deg, rgba(125,211,252,.18), rgba(192,132,252,.18));
+      border-color:rgba(125,211,252,.35);
+    }
+    .hero-note{
+      margin-top:14px; padding:14px 16px; border-radius:16px; border:1px solid rgba(255,215,106,.22);
+      background:rgba(255,215,106,.06); color:#ffeeb7; font-size:14px; line-height:1.8;
+    }
+    .grid{margin-top:18px; display:grid; grid-template-columns:1.14fr .86fr; gap:18px; align-items:start;}
+    @media (max-width:1100px){ .grid{grid-template-columns:1fr;} }
+    .panel{
+      background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:18px;
+      box-shadow:0 10px 32px rgba(0,0,0,.2); backdrop-filter:blur(10px);
+    }
+    .panel h2{margin:0 0 14px; font-size:20px}
+    .panel h3{margin:20px 0 10px; font-size:15px; color:#d8e6ff}
+    .note{margin:0 0 14px; color:var(--sub); font-size:13px; line-height:1.8}
+    .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+    @media (max-width:820px){ .form-grid{grid-template-columns:1fr;} }
+    .field{display:flex; flex-direction:column; gap:7px;}
+    .field.full{grid-column:1 / -1;}
+    label{font-size:13px; color:#dbe8ff}
+    input, textarea, select{
+      width:100%; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:var(--text);
+      border-radius:12px; padding:11px 12px; font-size:14px; outline:none;
+    }
+    input:focus, textarea:focus, select:focus{
+      border-color:rgba(125,211,252,.55); box-shadow:0 0 0 3px rgba(125,211,252,.12);
+    }
+    textarea{min-height:96px; resize:vertical; line-height:1.7}
+    .buttons, .small-actions, .stat-actions{display:flex; gap:10px; flex-wrap:wrap;}
+    .buttons{margin-top:18px}
+    button{
+      border:none; border-radius:12px; padding:12px 16px; font-size:14px; font-weight:700; cursor:pointer;
+      color:white; background:linear-gradient(135deg,#2563eb,#7c3aed); box-shadow:0 8px 20px rgba(37,99,235,.25);
+    }
+    button.secondary{background:var(--btn); border:1px solid rgba(255,255,255,.12); box-shadow:none;}
+    button.gold{color:#251600; background:linear-gradient(135deg,#ffe082,#ffc107); box-shadow:0 8px 20px rgba(255,193,7,.25);}
+    button.danger{background:linear-gradient(135deg,#ef4444,#f97316); box-shadow:none;}
+    .stat-row{
+      display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; margin-bottom:10px;
+      padding:12px; border:1px solid rgba(255,255,255,.10); border-radius:14px; background:rgba(255,255,255,.03);
+    }
+    @media (max-width:680px){ .stat-row{grid-template-columns:1fr;} }
+    .output-box textarea{min-height:400px; font-family:"Consolas","Menlo","Meiryo",monospace; font-size:13px; line-height:1.8}
+    .status{
+      margin-top:10px; font-size:13px; color:#cde8ff; padding:12px 14px; border-radius:12px;
+      background:rgba(25,195,125,.08); border:1px solid rgba(25,195,125,.2); display:none; white-space:pre-wrap;
+    }
+    .footer-note{margin-top:18px; font-size:12px; color:var(--sub); line-height:1.8}
+    .preview-card{
+      position:relative; overflow:hidden; border-radius:24px; min-height:760px; padding:22px;
+      border:1px solid rgba(255,255,255,.18);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255,255,255,.16), transparent 22%),
+        radial-gradient(circle at 80% 18%, rgba(255,215,106,.14), transparent 18%),
+        radial-gradient(circle at 50% 50%, rgba(125,211,252,.16), transparent 38%),
+        linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.02)),
+        linear-gradient(160deg, rgba(173,216,230,.15), rgba(255,255,255,.03));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 20px 50px rgba(0,0,0,.25);
+    }
+    .preview-card::before{content:""; position:absolute; inset:10px; border-radius:20px; border:1px solid rgba(255,255,255,.12); pointer-events:none;}
+    .pv-title{font-size:30px; font-weight:900; color:var(--gold); text-shadow:0 2px 12px rgba(0,0,0,.3); letter-spacing:.04em; margin-bottom:14px;}
+    .pv-header{display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:16px;}
+    .pv-pos, .pv-rank{
+      padding:8px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.09);
+      font-size:13px; font-weight:700;
+    }
+    .pv-rank{color:#fff7c3}
+    .pv-body{display:grid; grid-template-columns:90px 1fr; gap:16px; min-height:430px; align-items:stretch;}
+    .pv-catch{
+      writing-mode:vertical-rl; text-orientation:mixed; font-weight:900; letter-spacing:.12em; color:#8ee7ff;
+      font-size:18px; text-shadow:0 2px 10px rgba(0,0,0,.24); padding:6px 0;
+    }
+    .pv-art{
+      position:relative; border-radius:22px; border:1px solid rgba(255,255,255,.16); overflow:hidden; min-height:420px;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(255,255,255,.18), transparent 22%),
+        linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02)),
+        linear-gradient(135deg, rgba(192,132,252,.16), rgba(125,211,252,.16));
+    }
+    .pv-art::before{
+      content:""; position:absolute; inset:0; background:repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 2px, transparent 2px 10px);
+      pointer-events:none;
+    }
+    .pv-char{
+      position:absolute; inset:auto 7% 13% 7%; padding:18px; border-radius:18px;
+      border:1px solid rgba(255,255,255,.14); background:rgba(5,15,30,.18); backdrop-filter:blur(8px);
+      box-shadow:0 0 28px rgba(255,255,255,.06);
+    }
+    .pv-char strong{display:block; font-size:20px; margin-bottom:8px; color:#fff2af;}
+    .pv-char div{font-size:13px; line-height:1.7; color:#edf6ff;}
+    .pv-bottom{margin-top:18px; display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+    @media (max-width:820px){ .pv-bottom{grid-template-columns:1fr;} }
+    .pv-box{border:1px solid rgba(255,255,255,.14); border-radius:16px; padding:14px; background:rgba(255,255,255,.05);}
+    .pv-name{font-size:22px; font-weight:800; margin-bottom:4px;}
+    .pv-ename{font-size:13px; color:var(--sub); margin-bottom:10px;}
+    .pv-stats{display:grid; gap:8px; font-size:13px; line-height:1.6;}
+    .pv-stat-item{
+      display:flex; justify-content:space-between; gap:10px; border-bottom:1px dashed rgba(255,255,255,.10); padding-bottom:4px;
+    }
+    .pv-skill{font-size:16px; font-weight:800; color:#fff3b3; margin-top:10px;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="titlebox">
+        <h1>架空カードプロンプト生成ページ</h1>
+        <p>入力項目から、レリーフカード風の画像生成プロンプトを自動作成します。</p>
+      </div>
+      <div class="nav">
+        <a href="./index.html" class="active">架空カード生成</a>
+        <a href="./checker.html">安全化チェッカー</a>
+      </div>
+    </div>
+
+    <div class="hero-note">
+      初期状態は <b>空欄ベース</b> です。<br>
+      能力値は <b>自由に追加・削除</b> できます。野球以外でもOKです。<br>
+      「何を書けばいいか分からない」場合は <b>サンプル文を入れる</b> を押してください。
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>1. 入力フォーム</h2>
+        <p class="note">右側のカードプレビューはリアルタイムで変わります。</p>
+
+        <div class="form-grid">
+          <div class="field full">
+            <label for="cardMaterial">カード素材</label>
+            <input id="cardMaterial" type="text" placeholder="例：無色透明なガラスとクリスタル" />
+          </div>
+
+          <div class="field full">
+            <label for="backgroundMotif">背景モチーフ</label>
+            <textarea id="backgroundMotif" placeholder="例：ナイター球場、守備位置を示すダイヤモンド、流れる打球の軌跡"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="characterDescription">キャラクター説明</label>
+            <input id="characterDescription" type="text" placeholder="例：赤い瞳の黒髪ショートボブ少女" />
+          </div>
+
+          <div class="field">
+            <label for="poseAction">ポーズ・動作</label>
+            <input id="poseAction" type="text" placeholder="例：ショートの守備でジャンプしながら捕球する" />
+          </div>
+
+          <div class="field full">
+            <label for="costumeDesign">衣装デザイン</label>
+            <textarea id="costumeDesign" placeholder="例：赤と金を基調とした和風アレンジの野球ユニフォーム、帯風デザイン、軽装ブーツ"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="facialExpression">表情</label>
+            <input id="facialExpression" type="text" placeholder="例：真剣で凛々しく、闘志を秘めた表情" />
+          </div>
+
+          <div class="field">
+            <label for="colorGlowTexture">色・発光・質感</label>
+            <input id="colorGlowTexture" type="text" placeholder="例：赤の瞳、艶のある黒髪、淡い発光、ガラス反射で煌めく質感" />
+          </div>
+
+          <div class="field">
+            <label for="cardTitle">カードタイトル</label>
+            <input id="cardTitle" type="text" placeholder="例：レインボーアーチ" />
+          </div>
+
+          <div class="field">
+            <label for="catchCopy">キャッチコピー</label>
+            <input id="catchCopy" type="text" placeholder="例：未来へつなぐ閃光の一球" />
+          </div>
+
+          <div class="field">
+            <label for="position">ポジション</label>
+            <input id="position" type="text" placeholder="例：SS／守備職人" />
+          </div>
+
+          <div class="field">
+            <label for="specialSkill">特殊能力名</label>
+            <input id="specialSkill" type="text" placeholder="例：光速フィールディング" />
+          </div>
+
+          <div class="field">
+            <label for="name">名前</label>
+            <input id="name" type="text" placeholder="例：一ノ瀬 ヒカリ" />
+          </div>
+
+          <div class="field">
+            <label for="englishName">英字名</label>
+            <input id="englishName" type="text" placeholder="例：HIKARI ICHINOSE" />
+          </div>
+        </div>
+
+        <h3>能力欄（自由追加 / 削除可）</h3>
+        <p class="note">項目名も値も自由です。例：捕球 / 肩 / 魔力 / 氷結 / カリスマ など。</p>
+        <div id="statsContainer"></div>
+        <div class="stat-actions">
+          <button type="button" class="secondary" id="addStatBtn">能力項目を追加</button>
+        </div>
+
+        <div class="buttons">
+          <button type="button" class="secondary" id="sampleBtn">サンプル文を入れる</button>
+          <button type="button" class="secondary" id="clearBtn">入力欄を空にする</button>
+          <button type="button" id="buildBtn">架空カードプロンプト生成</button>
+        </div>
+
+        <div class="output-box" style="margin-top:20px;">
+          <h2>2. 出力プロンプト</h2>
+          <textarea id="output" placeholder="ここに完成プロンプトが表示されます"></textarea>
+          <div class="small-actions">
+            <button type="button" class="gold" id="copyBtn">コピー</button>
+            <button type="button" class="secondary" id="sendCheckerBtn">チェッカーへ送る</button>
+          </div>
+          <div id="status" class="status"></div>
+          <div class="footer-note">
+            ※ 「チェッカーへ送る」を押すと、localStorage を使って `checker.html` に内容を渡します。<br>
+            ※ 実在ロゴや実在球団名は使わず、架空ブランド・架空チーム前提の安全寄りテンプレです。
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>3. カードプレビュー</h2>
+        <p class="note">実画像ではなく、入力内容の確認用プレビューです。</p>
+        <div class="preview-card">
+          <div class="pv-header">
+            <div class="pv-title" id="pvTitle">カードタイトル</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+              <div class="pv-pos" id="pvPosition">ポジション</div>
+              <div class="pv-rank">プレミアムレア</div>
+            </div>
+          </div>
+
+          <div class="pv-body">
+            <div class="pv-catch" id="pvCatchCopy">キャッチコピー</div>
+            <div class="pv-art">
+              <div class="pv-char">
+                <strong id="pvCharDesc">キャラクター説明</strong>
+                <div><b>ポーズ：</b><span id="pvPose">ポーズ・動作</span></div>
+                <div><b>衣装：</b><span id="pvCostume">衣装デザイン</span></div>
+                <div><b>表情：</b><span id="pvFace">表情</span></div>
+                <div><b>質感：</b><span id="pvGlow">色・発光・質感</span></div>
+                <div style="margin-top:8px;"><b>背景：</b><span id="pvBackground">背景モチーフ</span></div>
+                <div><b>素材：</b><span id="pvMaterial">カード素材</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pv-bottom">
+            <div class="pv-box">
+              <div class="pv-name" id="pvName">名前</div>
+              <div class="pv-ename" id="pvEnglishName">英字名</div>
+              <div class="pv-skill" id="pvSkill">特殊能力</div>
+            </div>
+            <div class="pv-box">
+              <div class="pv-stats" id="pvStats"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const textIds = [
+  "cardMaterial","backgroundMotif","characterDescription","poseAction","costumeDesign",
+  "facialExpression","colorGlowTexture","cardTitle","catchCopy","position","specialSkill","name","englishName"
+];
+
+const sampleData = {
+  cardMaterial: "無色透明なガラスとクリスタル",
+  backgroundMotif: "ナイター球場、守備位置を示すダイヤモンド、流れる打球の軌跡",
+  characterDescription: "赤い瞳の黒髪ショートボブ少女",
+  poseAction: "ショートの守備でジャンプしながらグラブを伸ばして捕球する",
+  costumeDesign: "赤と金を基調とした和風アレンジの野球ユニフォーム、帯風デザイン、軽装ブーツ",
+  facialExpression: "真剣で凛々しく、闘志を秘めた表情",
+  colorGlowTexture: "赤の瞳、艶のある黒髪、淡い発光、ガラス反射で煌めく質感",
+  cardTitle: "レインボーアーチ",
+  catchCopy: "未来へつなぐ閃光の一球",
+  position: "SS／守備職人",
+  specialSkill: "光速フィールディング",
+  name: "一ノ瀬 ヒカリ",
+  englishName: "HIKARI ICHINOSE"
+};
+
+const sampleStats = [
+  ["捕球","92"],
+  ["送球","88"],
+  ["反応","95"],
+  ["守備範囲","A"],
+  ["肩","A"],
+  ["総合守備","S"]
+];
+
+function $(id){ return document.getElementById(id); }
+
+function showStatus(msg){
+  const box = $("status");
+  box.style.display = "block";
+  box.textContent = msg;
+  clearTimeout(showStatus.timer);
+  showStatus.timer = setTimeout(() => { box.style.display = "none"; }, 2600);
+}
+
+function createStatRow(label="", value=""){
+  const wrap = document.createElement("div");
+  wrap.className = "stat-row";
+  wrap.innerHTML = `
+    <div class="field">
+      <label>能力項目名</label>
+      <input type="text" class="stat-label" placeholder="例：捕球 / 魔力 / 氷結" value="${escapeHtml(label)}">
+    </div>
+    <div class="field">
+      <label>値</label>
+      <input type="text" class="stat-value" placeholder="例：92 / A / ∞" value="${escapeHtml(value)}">
+    </div>
+    <div class="field">
+      <label style="opacity:.9;">操作</label>
+      <button type="button" class="danger remove-stat-btn">削除</button>
+    </div>
+  `;
+  wrap.querySelectorAll("input").forEach(el => el.addEventListener("input", updatePreview));
+  wrap.querySelector(".remove-stat-btn").addEventListener("click", () => {
+    wrap.remove();
+    updatePreview();
+  });
+  $("statsContainer").appendChild(wrap);
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;");
+}
+
+function getStats(){
+  return [...document.querySelectorAll(".stat-row")].map(row => {
+    const label = row.querySelector(".stat-label").value.trim();
+    const value = row.querySelector(".stat-value").value.trim();
+    return {label, value};
+  }).filter(v => v.label || v.value);
+}
+
+function getFormData(){
+  const d = {};
+  textIds.forEach(id => d[id] = $(id).value.trim());
+  d.stats = getStats();
+  return d;
+}
+
+function buildStatsText(stats){
+  if(!stats.length){
+    return "能力欄：\n項目名：値";
+  }
+  return stats.map(s => `${s.label || "項目名"}：${s.value || "値"}`).join("\n");
+}
+
+function buildPrompt(data){
+  return `
+【画像生成プロンプト：レリーフカード汎用テンプレ】
+
+縦長の高級コレクションカード風イラスト。
+カード全体は「${data.cardMaterial || "無色透明なガラスとクリスタル"}」で作られており、透明感・光沢・反射・立体的なレリーフ彫刻感を強調する。
+背景には「${data.backgroundMotif || "背景モチーフ"}」が薄く彫り込まれ、プリズム反射、ホログラム、細かな星屑のような煌めきが入っている。
+
+中央には「${data.characterDescription || "キャラクター説明"}」を大きく配置。
+キャラクターは「${data.poseAction || "ポーズ・動作"}」をしており、衣装は「${data.costumeDesign || "衣装デザイン"}」。
+表情は「${data.facialExpression || "表情"}」。
+髪や衣装には「${data.colorGlowTexture || "色・発光・質感"}」を反映する。
+元画像がある場合は、顔立ち・髪型・衣装の雰囲気・キャラクター性をなるべく維持する。
+
+カードはプロ野球チップス風・トレーディングカード風の構成。
+ただし実在企業ロゴや実在球団ロゴは使わず、架空ブランド・架空チームとして表現する。
+
+上部に大きなタイトル：
+「${data.cardTitle || "カードタイトル"}」
+
+左側または右側に縦書きキャッチコピー：
+「${data.catchCopy || "キャッチコピー"}」
+
+右上にポジション表示：
+「${data.position || "ポジション"}」
+
+下部に選手名：
+「${data.name || "名前"}」
+英字表記：
+「${data.englishName || "英字名"}」
+
+下部または右下に能力欄を配置：
+${buildStatsText(data.stats)}
+
+カード下部に特殊能力名：
+「${data.specialSkill || "特殊能力名"}」
+
+カード全体は、アニメ調で美麗、輪郭はくっきり。
+無色透明なガラス、クリスタル、銀箔、金箔、ホログラム、エンボス加工、箔押し文字、立体彫刻、カード外枠の宝石カットを表現。
+背景とキャラクターが一体化しすぎないよう、キャラクターの輪郭に淡い発光ラインを入れる。
+高解像度、細密描写、豪華、幻想的、スポーツカード、レリーフカード、プレミアムレアカード風。
+文字は可能な限り読みやすく、過度に崩さない。
+`.trim();
+}
+
+function updatePreview(){
+  const d = getFormData();
+  $("pvTitle").textContent = d.cardTitle || "カードタイトル";
+  $("pvCatchCopy").textContent = d.catchCopy || "キャッチコピー";
+  $("pvPosition").textContent = d.position || "ポジション";
+  $("pvCharDesc").textContent = d.characterDescription || "キャラクター説明";
+  $("pvPose").textContent = d.poseAction || "ポーズ・動作";
+  $("pvCostume").textContent = d.costumeDesign || "衣装デザイン";
+  $("pvFace").textContent = d.facialExpression || "表情";
+  $("pvGlow").textContent = d.colorGlowTexture || "色・発光・質感";
+  $("pvBackground").textContent = d.backgroundMotif || "背景モチーフ";
+  $("pvMaterial").textContent = d.cardMaterial || "カード素材";
+  $("pvName").textContent = d.name || "名前";
+  $("pvEnglishName").textContent = d.englishName || "英字名";
+  $("pvSkill").textContent = d.specialSkill || "特殊能力";
+
+  const statsBox = $("pvStats");
+  statsBox.innerHTML = "";
+  const stats = d.stats.length ? d.stats : [{label:"能力項目", value:"値"}];
+  stats.forEach(s => {
+    const item = document.createElement("div");
+    item.className = "pv-stat-item";
+    item.innerHTML = `<span>${escapeHtml(s.label || "能力項目")}</span><span>${escapeHtml(s.value || "値")}</span>`;
+    statsBox.appendChild(item);
+  });
+}
+
+function fillSampleForm(){
+  textIds.forEach(id => { if(sampleData[id] !== undefined) $(id).value = sampleData[id]; });
+  $("statsContainer").innerHTML = "";
+  sampleStats.forEach(([label, value]) => createStatRow(label, value));
+  updatePreview();
+  showStatus("サンプル文を入力しました。");
+}
+
+function clearForm(){
+  textIds.forEach(id => $(id).value = "");
+  $("statsContainer").innerHTML = "";
+  $("output").value = "";
+  updatePreview();
+  showStatus("入力欄を空にしました。");
+}
+
+function generatePrompt(){
+  $("output").value = buildPrompt(getFormData());
+  showStatus("プロンプトを生成しました。");
+}
+
+function copyOutput(){
+  const text = $("output").value.trim();
+  if(!text){ showStatus("先にプロンプトを生成してください。"); return; }
+  navigator.clipboard.writeText(text)
+    .then(() => showStatus("出力プロンプトをコピーしました。"))
+    .catch(() => showStatus("コピーに失敗しました。手動でコピーしてください。"));
+}
+
+function sendToChecker(){
+  const prompt = $("output").value.trim() || buildPrompt(getFormData());
+  localStorage.setItem("cardPromptTransfer", prompt);
+  showStatus("チェッカーへ送信しました。checker.html を開きます。");
+  setTimeout(() => { window.location.href = "./checker.html"; }, 420);
+}
+
+textIds.forEach(id => $(id).addEventListener("input", updatePreview));
+$("addStatBtn").addEventListener("click", () => createStatRow());
+$("sampleBtn").addEventListener("click", fillSampleForm);
+$("clearBtn").addEventListener("click", clearForm);
+$("buildBtn").addEventListener("click", generatePrompt);
+$("copyBtn").addEventListener("click", copyOutput);
+$("sendCheckerBtn").addEventListener("click", sendToChecker);
+
+updatePreview();
+</script>
+</body>
+</html>
